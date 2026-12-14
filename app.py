@@ -4,13 +4,11 @@ import secrets
 from flask import Flask, abort, request, session
 from sqlalchemy.engine import make_url
 
-from database import init_db, mysql_url
+from database import create_tables, db, mysql_url
 from models import DOCUMENT_TYPES, PROJECT_STATUSES, TASK_STATUSES
 from routes import csrf_from_session, main
 
-
-def create_app(config=None):
-    app = Flask(__name__)
+def configure_app(app, config=None):
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
         MAX_CONTENT_LENGTH=8 * 1024 * 1024 + 256 * 1024,
@@ -24,7 +22,7 @@ def create_app(config=None):
             "pool_pre_ping": True,
             "pool_recycle": 1800,
         })
-    init_db(app)
+    db.init_app(app)
     app.register_blueprint(main)
 
     @app.context_processor
@@ -48,8 +46,18 @@ def create_app(config=None):
     def upload_too_large(error):
         return "ขนาดคำขอเกินกำหนด กรุณาเลือกไฟล์ไม่เกิน 8 MiB", 413
 
+
+def create_app(config=None):
+    app = Flask(__name__)
+    configure_app(app, config)
+    create_tables(app)
     return app
 
 
+app = Flask(__name__)
+configure_app(app)
+
+
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")))
+    create_tables(app)
+    app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")))

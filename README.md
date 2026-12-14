@@ -44,6 +44,16 @@ $env:SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.t
 
 เปิด [http://localhost:5000](http://localhost:5000) เปลี่ยนพอร์ต Flask ได้ด้วย `PORT` ใน PowerShell ตัวแอปที่รันด้วยคำสั่งนี้เปิดให้เข้าจากเครื่องเดียวกัน และระบบยังไม่มีบัญชีผู้ใช้หรือสิทธิ์อนุมัติตามบทบาท ช่องชื่อผู้อนุมัติเป็นข้อมูลที่ผู้ใช้งานกรอก
 
+## ตั้งค่าฐานข้อมูลสำหรับ Vercel
+
+กำหนด `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` และ `SECRET_KEY` ใน Environment Variables ของโปรเจกต์ Vercel ใช้ MySQL ที่ Vercel เชื่อมต่อได้ และกำหนด `SECRET_KEY` ให้คงที่เพื่อให้ session ใช้งานได้ข้ามคำขอ
+
+หากใช้ฐานข้อมูลใหม่ ให้สร้างฐานข้อมูลตามขั้นตอนข้างต้น จากเครื่องที่เชื่อมต่อ MySQL ได้ ให้ตั้งค่าตัวแปร `MYSQL_*` สำหรับฐานข้อมูลนั้นแล้วรันคำสั่งนี้เพื่อสร้างตารางก่อนเปิดใช้งาน
+
+```powershell
+.\.venv\Scripts\python.exe -c "from app import app; from database import create_tables; create_tables(app)"
+```
+
 ## การใช้งาน
 
 - **ภาพรวม** แสดงจำนวนและสถานะโครงการ งบประมาณรวม ยอดใช้จ่ายล่าสุด และงานเกินกำหนดหรือครบกำหนดภายใน 30 วัน
