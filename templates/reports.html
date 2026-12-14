@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}รายงาน · บริหารงานวิจัย{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div><h1>รายงานโครงการ</h1><p>สถิติโครงการและการใช้จ่าย</p></div>
+  <a class="button primary" href="{{ url_for('main.finance_csv') }}">ดาวน์โหลดรายงาน CSV</a>
+</header>
+<div class="dashboard-grid">
+  <section class="panel">
+    <h2>โครงการตามสถานะ</h2>
+    <div class="table-wrap"><table><thead><tr><th>สถานะ</th><th class="number">โครงการ</th><th class="number">งบประมาณ (บาท)</th></tr></thead><tbody>
+      {% for status, count, budget in status_stats %}<tr><td><span class="badge {{ status }}">{{ project_statuses[status] }}</span></td><td class="number">{{ count }}</td><td class="number">{{ "{:,.2f}".format(budget) }}</td></tr>
+      {% else %}<tr><td class="empty" colspan="3">ยังไม่มีข้อมูล</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>โครงการตามคณะ</h2>
+    <div class="table-wrap"><table><thead><tr><th>คณะ</th><th class="number">โครงการ</th></tr></thead><tbody>
+      {% for faculty, count in faculty_stats %}<tr><td>{{ faculty }}</td><td class="number">{{ count }}</td></tr>
+      {% else %}<tr><td class="empty" colspan="2">ยังไม่มีข้อมูลคณะ</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+<section class="panel">
+  <div class="section-heading"><h2>การใช้จ่ายรายโครงการ</h2><span class="muted">เรียงตามยอดอนุมัติสูงสุด</span></div>
+  <div class="table-wrap"><table><thead><tr><th>โครงการ</th><th class="number">งบประมาณ (บาท)</th><th class="number">อนุมัติแล้ว</th><th class="number">รออนุมัติ</th><th class="number">คงเหลือ</th></tr></thead><tbody>
+    {% for project, spent, pending in financial %}
+      <tr><td><div class="project-name"><small>{{ project.code }}</small><a href="{{ url_for('main.view_project', id=project.id, tab='budget') }}">{{ project.title }}</a></div></td>
+        <td class="number">{{ "{:,.2f}".format(project.total_budget) }}</td><td class="number">{{ "{:,.2f}".format(spent) }}</td><td class="number">{{ "{:,.2f}".format(pending) }}</td><td class="number">{{ "{:,.2f}".format(project.total_budget - spent) }}</td></tr>
+    {% else %}<tr><td class="empty" colspan="5">ยังไม่มีข้อมูลการใช้จ่าย</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

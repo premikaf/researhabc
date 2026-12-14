@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}ภาพรวม · บริหารงานวิจัย{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div><h1>ภาพรวมโครงการวิจัย</h1><p>สถานะโครงการ งบประมาณ และงานที่ต้องติดตาม</p></div>
+  <a class="button primary" href="{{ url_for('main.new_project') }}">+ สร้างโครงการ</a>
+</header>
+<div class="stats">
+  <article class="stat"><span>โครงการทั้งหมด</span><strong>{{ total_projects }}</strong><small>เสร็จสิ้น {{ completed_projects }} โครงการ</small></article>
+  <article class="stat"><span>กำลังดำเนินการ</span><strong>{{ active_projects }}</strong><small>จากทั้งหมด {{ total_projects }} โครงการ</small></article>
+  <article class="stat"><span>งบประมาณรวม</span><strong>฿{{ "{:,.2f}".format(total_budget) }}</strong></article>
+  <article class="stat highlight"><span>ยอดใช้จ่ายที่อนุมัติแล้ว</span><strong>฿{{ "{:,.2f}".format(used_budget) }}</strong><small>คงเหลือ ฿{{ "{:,.2f}".format(total_budget - used_budget) }}</small></article>
+</div>
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="section-heading"><h2>โครงการล่าสุด</h2><a href="{{ url_for('main.projects_list') }}">ดูทั้งหมด →</a></div>
+    {% for project, spent in projects %}
+      <div class="project-row">
+        <div class="project-name"><small>{{ project.code }}</small><a href="{{ url_for('main.view_project', id=project.id) }}">{{ project.title }}</a><small>{{ project.principal_investigator }}</small></div>
+        <div class="row-progress"><span>{{ project.progress }}%</span><progress value="{{ project.progress }}" max="100" aria-label="ความคืบหน้า {{ project.code }}"></progress></div>
+        <span class="badge {{ project.status }}">{{ project_statuses[project.status] }}</span>
+      </div>
+    {% else %}<p class="empty">ยังไม่มีโครงการ เริ่มด้วยการสร้างโครงการแรก</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <div class="section-heading"><h2>งานที่ต้องติดตาม</h2></div>
+    <p class="muted">งานเกินกำหนดและงานที่ครบกำหนดใน 30 วัน</p>
+    {% for task in urgent %}
+      <div class="urgent-row">
+        <div class="date-tile {{ 'late' if task.due_date < today else '' }}"><strong>{{ task.due_date.strftime('%d') }}</strong><small>{{ task.due_date.strftime('%m/%y') }}</small></div>
+        <div class="project-name"><a href="{{ url_for('main.view_project', id=task.project_id) }}">{{ task.title }}</a><small>{{ task.project.code }}{% if task.due_date < today %} · เกินกำหนด{% endif %}</small></div>
+      </div>
+    {% else %}<p class="empty">ไม่มีงานที่ต้องติดตามในช่วงนี้</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

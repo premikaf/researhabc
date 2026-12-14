@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}{{ project.code }} · บริหารงานวิจัย{% endblock %}
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token }}">{% endmacro %}
+{% macro status_select(selected) %}
+  <select name="status" aria-label="สถานะ">{% for value, label in task_statuses.items() %}<option value="{{ value }}" {% if value == selected %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{% endmacro %}
+{% macro assignee_select(selected) %}
+  <select name="assignee_id" aria-label="ผู้รับผิดชอบ"><option value="">ยังไม่ได้มอบหมาย</option>{% for person in team_members %}<option value="{{ person.id }}" {% if person.id == selected %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select>
+{% endmacro %}
+{% block content %}
+<a class="back" href="{{ url_for('main.projects_list') }}">← โครงการทั้งหมด</a>
+<header class="page-heading">
+  <div><p class="project-code">{{ project.code }} <span class="badge {{ project.status }}">{{ project_statuses[project.status] }}</span></p>
+    <h1>{{ project.title }}</h1><p>{{ project.principal_investigator }}{% if project.faculty %} · {{ project.faculty }}{% endif %} · {{ project.start_date.strftime('%d/%m/%Y') }} ถึง {{ project.end_date.strftime('%d/%m/%Y') }}</p>
+  </div>
+  <a class="button" href="{{ url_for('main.edit_project', id=project.id) }}">แก้ไขโครงการ</a>
+</header>
+{% if project.description or project.objectives or project.scope or project.co_investigators or project.department %}
+<details class="panel"><summary>ข้อมูลโครงการและผู้เกี่ยวข้อง</summary>
+  <dl class="project-facts">
+  {% for label, value in [('รายละเอียด', project.description), ('วัตถุประสงค์', project.objectives), ('ขอบเขต', project.scope), ('ผู้ร่วมวิจัยและผู้เกี่ยวข้อง', project.co_investigators), ('ภาควิชา', project.department)] %}
+    {% if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}
+  {% endfor %}
+  </dl>
+</details>
+{% endif %}
+<div class="tabs" aria-label="รายละเอียดโครงการ">
+  {% for tab, label in [('timeline', 'แผนงานและความคืบหน้า'), ('budget', 'งบประมาณ'), ('team', 'ทีมวิจัย'), ('documents', 'เอกสารและผลงาน')] %}
+    <a href="{{ url_for('main.view_project', id=project.id, tab=tab) }}" {% if tab == active_tab %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</div>
+{% if active_tab == 'timeline' %}
+  <div class="stats three">
+    <article class="stat"><span>ความคืบหน้าโครงการ</span><strong>{{ project.progress }}%</strong><progress value="{{ project.progress }}" max="100" aria-label="ความคืบหน้าโครงการ"></progress></article>
+    <article class="stat"><span>งานเสร็จแล้ว</span><strong>{{ completed_count }} / {{ milestones|length }}</strong></article>
+    <article class="stat"><span>งานเกินกำหนด</span><strong>{{ overdue_count }}</strong></article>
+  </div>
+  <section class="panel">
+    <div class="section-heading"><h2>แผนงาน Gantt</h2><span class="muted">{{ gantt[1].strftime('%d/%m/%Y') }} – {{ gantt[2].strftime('%d/%m/%Y') }}</span></div>
+    <div class="gantt">
+      {% for item, start, finish, left, width in gantt[0] %}
+        <div class="gantt-row">
+          <div class="project-name"><strong>{{ 'ระยะเวลาโครงการ' if loop.first else item.title }}</strong><small>{{ start.strftime('%d/%m/%Y') }}{% if start != finish %} – {{ finish.strftime('%d/%m/%Y') }}{% endif %}</small></div>
+          <div class="gantt-track" aria-hidden="true"><span class="gantt-bar {{ 'marker' if start == finish else '' }} {{ 'complete' if item.status == 'completed' else '' }}" style="left:{{ '%.6f'|format(left) }}%;width:{{ '%.6f'|format(width) }}%"></span></div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Milestones และงานทีม</h2>
+    <div class="table-wrap"><table><thead><tr><th>รายการ</th><th>ครบกำหนด</th><th>ผู้รับผิดชอบและสถานะ</th></tr></thead><tbody>
+      {% for task in milestones %}
+        <tr><td><div class="project-name"><strong>{{ task.title }}</strong><small>{{ 'Milestone' if task.kind == 'milestone' else 'งานทีม' }}{% if task.description %} · {{ task.description }}{% endif %}</small></div></td>
+          <td>{{ task.due_date.strftime('%d/%m/%Y') }} {% if task.status != 'completed' and task.due_date < today %}<span class="badge late">เกินกำหนด</span>{% endif %}</td>
+          <td><form class="inline-form" method="post" action="{{ url_for('main.update_status', id=project.id, kind='milestone', item_id=task.id) }}">{{ csrf() }}{{ assignee_select(task.assignee_id) }}{{ status_select(task.status) }}<button class="button compact">อัปเดต</button></form></td>
+        </tr>
+      {% else %}<tr><td colspan="3" class="empty">ยังไม่มี Milestone หรืองานทีม</td></tr>{% endfor %}
+    </tbody></table></div>
+    <details class="add-form"><summary>+ เพิ่ม Milestone หรืองานทีม</summary>
+      <form method="post" action="{{ url_for('main.add_milestone', project_id=project.id) }}">
+        {{ csrf() }}
+        <div class="form-grid">
+          <label>ชื่อรายการ<input name="title" required maxlength="300"></label>
+          <label>ประเภท<select name="kind"><option value="milestone">Milestone</option><option value="task">งานทีม</option></select></label>
+          <label>วันเริ่มงาน<input name="start_date" type="date"></label>
+          <label>วันครบกำหนด<input name="due_date" type="date" required></label>
+          <label>ผู้รับผิดชอบ{{ assignee_select(none) }}</label>
+          <label>รายละเอียด<textarea name="description" rows="2" maxlength="10000"></textarea></label>
+        </div>
+        <button class="button primary">เพิ่มรายการ</button>
+      </form>
+    </details>
+  </section>
+{% elif active_tab == 'budget' %}
+  <div class="stats">
+    <article class="stat"><span>งบประมาณ</span><strong>฿{{ "{:,.2f}".format(project.total_budget) }}</strong></article>
+    <article class="stat highlight"><span>อนุมัติแล้ว</span><strong>฿{{ "{:,.2f}".format(project.used_budget) }}</strong></article>
+    <article class="stat"><span>รออนุมัติ</span><strong>฿{{ "{:,.2f}".format(pending_budget) }}</strong></article>
+    <article class="stat"><span>คงเหลือ</span><strong>฿{{ "{:,.2f}".format(project.total_budget - project.used_budget) }}</strong></article>
+  </div>
+  <section class="panel">
+    <h2>รายการค่าใช้จ่าย</h2>
+    <div class="table-wrap"><table><thead><tr><th>รายการ</th><th>วันที่</th><th class="number">จำนวนเงิน (บาท)</th><th>การอนุมัติ</th></tr></thead><tbody>
+      {% for expense in expenses %}
+        <tr><td><div class="project-name"><strong>{{ expense.description }}</strong><small>{{ expense.category }}{% if expense.notes %} · {{ expense.notes }}{% endif %}</small></div></td><td>{{ expense.expense_date.strftime('%d/%m/%Y') }}</td>
+          <td class="number">{{ "{:,.2f}".format(expense.amount) }}</td>
+          <td>{% if expense.approved %}<span class="badge completed">อนุมัติแล้ว</span> {{ expense.approved_by }}{% else %}
+            <form class="inline-form" method="post" action="{{ url_for('main.approve_expense', id=project.id, item_id=expense.id) }}">
+              {{ csrf() }}<input name="approved_by" placeholder="ชื่อผู้อนุมัติ" aria-label="ชื่อผู้อนุมัติ" maxlength="200" required><button class="button compact">อนุมัติ</button>
+            </form>
+          {% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="4" class="empty">ยังไม่มีรายจ่าย</td></tr>{% endfor %}
+    </tbody></table></div>
+    <details class="add-form"><summary>+ เพิ่มรายจ่าย</summary>
+      <form method="post" action="{{ url_for('main.add_expense', project_id=project.id) }}">
+        {{ csrf() }}
+        <div class="form-grid"><label>หมวดหมู่<input name="category" required maxlength="100"></label><label>รายละเอียด<input name="description" required maxlength="500"></label>
+        <label>จำนวนเงิน (บาท)<input name="amount" type="number" min="0.01" max="999999999999.99" step="0.01" required></label><label>วันที่<input name="expense_date" type="date" value="{{ today.isoformat() }}" required></label>
+        <label>หมายเหตุ<textarea name="notes" rows="2" maxlength="10000"></textarea></label></div>
+        <button class="button primary">บันทึกรายจ่าย</button>
+      </form>
+    </details>
+  </section>
+{% elif active_tab == 'team' %}
+  <div class="dashboard-grid">
+    <section class="panel">
+      <h2>สมาชิกทีม</h2>
+      {% for member in team_members %}
+        <div class="message"><strong>{{ member.name }}</strong> <span class="badge">{{ member.role }}</span>
+          {% if member.responsibility %}<p>{{ member.responsibility }}</p>{% endif %}
+          {% if member.email or member.phone %}<small>{{ member.email or '' }}{% if member.email and member.phone %} · {% endif %}{{ member.phone or '' }}</small>{% endif %}
+        </div>
+      {% else %}<p class="empty">ยังไม่มีสมาชิกในโครงการ</p>{% endfor %}
+      <details class="add-form"><summary>+ เพิ่มสมาชิก</summary>
+        <form method="post" action="{{ url_for('main.add_member', id=project.id) }}">
+          {{ csrf() }}
+          <div class="form-grid"><label>ชื่อ<input name="name" required maxlength="200"></label><label>บทบาท<input name="role" required maxlength="100"></label>
+          <label>อีเมล<input name="email" type="email" maxlength="200"></label><label>โทรศัพท์<input name="phone" maxlength="50"></label>
+          <label>หน้าที่รับผิดชอบ<textarea name="responsibility" rows="2" maxlength="10000"></textarea></label></div>
+          <button class="button primary">เพิ่มสมาชิก</button>
+        </form>
+      </details>
+    </section>
+    <section class="panel">
+      <h2>ข้อความทีม</h2>
+      <form class="stack" method="post" action="{{ url_for('main.add_document', id=project.id) }}">
+        {{ csrf() }}<input type="hidden" name="type" value="message">
+        <label>ชื่อผู้ส่ง<input name="author" required maxlength="200"></label>
+        <label>ข้อความ<textarea name="description" rows="3" maxlength="10000" required></textarea></label>
+        <button class="button primary">ส่งข้อความ</button>
+      </form>
+      {% for message in messages %}<div class="message"><strong>{{ message.title }}</strong><p>{{ message.description }}</p></div>
+      {% else %}<p class="empty">ยังไม่มีข้อความ</p>{% endfor %}
+    </section>
+  </div>
+{% else %}
+  <section class="panel">
+    <h2>เอกสาร รายงาน และผลงานส่งมอบ</h2>
+    <div class="table-wrap"><table><thead><tr><th>เอกสาร</th><th>ครบกำหนด</th><th>ไฟล์แนบ</th><th>สถานะ</th></tr></thead><tbody>
+      {% for document in documents %}
+        <tr><td><div class="project-name"><strong>{{ document.title }}</strong><small>{{ document_types[document.type] }}{% if document.description %} · {{ document.description }}{% endif %}</small></div></td>
+          <td>{{ document.due_date.strftime('%d/%m/%Y') if document.due_date else '—' }}</td>
+          <td>{% if document.filename %}<a href="{{ url_for('main.download_document', id=project.id, item_id=document.id) }}">{{ document.filename }}</a>{% else %}—{% endif %}</td>
+          <td><form class="inline-form" method="post" action="{{ url_for('main.update_status', id=project.id, kind='document', item_id=document.id) }}">{{ csrf() }}{{ status_select(document.status) }}<button class="button compact">อัปเดต</button></form></td>
+        </tr>
+      {% else %}<tr><td colspan="4" class="empty">ยังไม่มีเอกสารในโครงการ</td></tr>{% endfor %}
+    </tbody></table></div>
+    <details class="add-form"><summary>+ เพิ่มเอกสาร</summary>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('main.add_document', id=project.id) }}">
+        {{ csrf() }}
+        <div class="form-grid"><label>ชื่อเอกสาร<input name="title" required maxlength="300"></label>
+          <label>ประเภท<select name="type">{% for value, label in document_types.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+          <label>วันครบกำหนด<input name="due_date" type="date"></label>
+          <label>สถานะ{{ status_select('in_progress') }}</label>
+          <label>ไฟล์แนบ (สูงสุด 8 MiB)<input name="file" type="file" data-max-bytes="8388608"></label>
+          <label>รายละเอียด<textarea name="description" rows="2" maxlength="10000"></textarea></label>
+        </div>
+        <button class="button primary">บันทึกเอกสาร</button>
+      </form>
+    </details>
+  </section>
+{% endif %}
+{% if active_tab == 'timeline' %}
+<details class="panel danger-area">
+  <summary>ลบโครงการ</summary>
+  <form method="post" action="{{ url_for('main.delete_project', id=project.id) }}" data-confirm="ยืนยันการลบโครงการและข้อมูลที่เกี่ยวข้องทั้งหมด?">
+    {{ csrf() }}<p>การลบจะนำงาน รายจ่าย ทีม และเอกสารของโครงการนี้ออกจากฐานข้อมูล</p>
+    <button class="button danger">ยืนยันการลบโครงการ</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

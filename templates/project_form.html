@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set editing = project and project.id %}
+{% block title %}{{ 'แก้ไขโครงการ' if editing else 'สร้างโครงการ' }} · บริหารงานวิจัย{% endblock %}
+{% macro input(name, label, type='text', required=false, limit=200, default='') %}
+  {% set current_value = values.get(name, project|attr(name) if editing else default) %}
+  <label>{{ label }}{% if required %} *{% endif %}<input name="{{ name }}" type="{{ type }}" value="{{ '' if current_value is none else current_value }}" {% if required %}required{% endif %} {% if type == 'text' %}maxlength="{{ limit }}"{% endif %} {% if name == 'progress' %}min="0" max="100" step="1"{% elif name == 'total_budget' %}min="0" max="999999999999.99" step="0.01"{% endif %}></label>
+{% endmacro %}
+{% macro area(name, label) %}
+  <label>{{ label }}<textarea name="{{ name }}" maxlength="10000" rows="3">{{ values.get(name, (project|attr(name) or '') if editing else '') }}</textarea></label>
+{% endmacro %}
+{% block content %}
+<a class="back" href="{{ url_for('main.view_project', id=project.id) if editing else url_for('main.projects_list') }}">← {{ 'รายละเอียดโครงการ' if editing else 'โครงการทั้งหมด' }}</a>
+<header class="page-heading"><div><h1>{{ 'แก้ไขโครงการ' if editing else 'สร้างโครงการใหม่' }}</h1><p>ช่องที่มีเครื่องหมาย * จำเป็นต้องกรอก</p></div></header>
+<form class="panel form-panel" method="post">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <h2>ข้อมูลโครงการ</h2>
+  <div class="form-grid">
+    {{ input('title', 'ชื่อโครงการ', required=true, limit=500) }}
+    {{ input('code', 'รหัสโครงการ', required=true, limit=100) }}
+    {{ input('principal_investigator', 'หัวหน้าโครงการ', required=true) }}
+    {{ input('department', 'ภาควิชา') }}
+    {{ input('faculty', 'คณะ') }}
+    <label>สถานะ<select name="status">{% for value, label in project_statuses.items() %}<option value="{{ value }}" {% if values.get('status', project.status if editing else 'planning') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    {{ input('start_date', 'วันเริ่มต้น', 'date', true) }}
+    {{ input('end_date', 'วันสิ้นสุด', 'date', true) }}
+    {{ input('total_budget', 'งบประมาณ (บาท)', 'number', default=0) }}
+    {{ input('progress', 'ความคืบหน้า (%)', 'number', default=0) }}
+    {{ area('co_investigators', 'ผู้ร่วมวิจัยและผู้เกี่ยวข้อง') }}
+    {{ area('description', 'รายละเอียด') }}
+    {{ area('objectives', 'วัตถุประสงค์') }}
+    {{ area('scope', 'ขอบเขต') }}
+  </div>
+  <div class="actions"><button class="button primary">บันทึกโครงการ</button><a class="button" href="{{ url_for('main.view_project', id=project.id) if editing else url_for('main.projects_list') }}">ยกเลิก</a></div>
+</form>
+{% endblock %}
